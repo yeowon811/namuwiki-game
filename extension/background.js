@@ -24,6 +24,40 @@ function notifyRaceTab(race, tabId = race?.tabId, extra = {}) {
   chrome.tabs.sendMessage(tabId, { type: 'HUD', race: race ? summary(race) : null, ...extra }).catch(() => {});
 }
 
+// ---------- 게임이 끝나면 나무위키 탭 닫기 ----------
+// ending: 곧 닫을 탭 { tabId, gameTabId, board, until }, left: 포기·실격으로 먼저 빠진 사람의 레이스 탭 (판이 끝나면 닫으려고 기억)
+const END_CLOSE_MS = 5000;
+const getSS = async (k) => (await chrome.storage.session.get(k))[k] || null;
+async function startEnding(tab, board) {
+  if (tab?.tabId == null) return;
+  const ending = { tabId: tab.tabId, gameTabId: tab.gameTabId, board, until: Date.now() + END_CLOSE_MS };
+  await chrome.storage.session.set({ ending });
+  notifyRaceTab(null, ending.tabId, { ended: true, board, until: ending.until });
+  setTimeout(() => serial(() => closeEnding(ending.tabId)), END_CLOSE_MS);
+}
+async function closeEnding(tabId) {
+  const e = await getSS('ending');
+  if (!e || e.tabId !== tabId) return; // '닫지 않기'를 눌렀거나 이미 닫음
+  await chrome.storage.session.remove('ending');
+  try {
+    // 그 사이 나무위키가 아닌 곳으로 갔으면 (내용 스크립트가 없으면) 닫지 않음
+    await chrome.tabs.sendMessage(tabId, { type: 'ALIVE' });
+  } catch { return; }
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    const game = await chrome.tabs.get(e.gameTabId); // 게임 탭이 없으면 닫지 않음
+    // 나무위키 탭을 보고 있을 때만 게임 탭으로 옮김 (다른 탭·프로그램을 쓰는 중이면 방해하지 않음)
+    if (tab.active) {
+      const win = await chrome.windows.get(tab.windowId);
+      await chrome.tabs.update(game.id, { active: true });
+      if (win.focused && game.windowId !== tab.windowId) await chrome.windows.update(game.windowId, { focused: true });
+    }
+    await chrome.tabs.remove(tabId);
+  } catch {
+    chrome.tabs.sendMessage(tabId, { type: 'END_FAIL' }).catch(() => {});
+  }
+}
+
 async function openRaceTab(race) {
   if (race.tabId != null) {
     try {
@@ -90,6 +124,7 @@ async function handle(msg, sender) {
       } else {
         if (race) notifyRaceTab(null, race.tabId);
         race = newRace({ ...r, gameTabId: tabId });
+        await chrome.storage.session.remove('left');
       }
       await save(race);
       return { race: summary(race) };
@@ -102,7 +137,14 @@ async function handle(msg, sender) {
       return { race: summary(race) };
     }
     case 'STOP': {
-      if (race) { notifyRaceTab(null, race.tabId, { ended: !!msg.ended, board: msg.board || race.board || null }); await clear(); }
+      const from = race || (await getSS('left'));
+      await chrome.storage.session.remove('left');
+      if (msg.ended) await startEnding(from, msg.board || race?.board || null);
+      else if (race) {
+        notifyRaceTab(null, race.tabId);
+        await chrome.storage.session.set({ left: { tabId: race.tabId, gameTabId: race.gameTabId } });
+      }
+      await clear();
       return { race: null };
     }
     case 'BOARD': {
@@ -138,7 +180,19 @@ async function handle(msg, sender) {
         return { ok: false };
       }
     }
+    case 'END_KEEP': {
+      // '닫지 않기'
+      if ((await getSS('ending'))?.tabId === tabId) await chrome.storage.session.remove('ending');
+      return {};
+    }
+    case 'END_NOW': {
+      await closeEnding(tabId);
+      return {};
+    }
     case 'NAMU_HELLO': {
+      // 카운트다운 중에 새로고침됐으면 이어서 보여줌
+      const e = await getSS('ending');
+      if (e?.tabId === tabId && e.until > Date.now()) return { race: null, ending: { board: e.board, until: e.until } };
       if (!race || tabId !== race.tabId) return { race: null };
       return { race: summary(race) };
     }

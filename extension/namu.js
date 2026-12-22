@@ -6,7 +6,8 @@
   // 나무위키는 링크를 눌러도 페이지를 새로 불러오지 않고 주소만 바꿈 → 주소 변화를 주기적으로 확인
   const SS_KEY = 'nr-last-click';
   let clickT = Number(sessionStorage.getItem(SS_KEY)) || 0; // 전체 새로고침으로 이동한 경우 대비
-  let popT = 0;
+  // 뒤로/앞으로 가기로 이 페이지가 새로 열린 경우
+  let popT = performance.getEntriesByType('navigation')[0]?.type === 'back_forward' ? Date.now() : 0;
   let lastUrl = null;
   let lastDocUrl = null;
   let race = null;
@@ -99,11 +100,48 @@
     }
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return; // 새 탭으로 열기는 제외
     if (isDocLink(a)) {
+      check(); // 아직 보고하지 않은 이동이 있으면 먼저 보고 (이어서 빨리 눌러도 섞이지 않게)
       clickT = Date.now();
+      popT = 0; // 목차를 누르면 생기는 popstate를 뒤로가기로 잘못 보지 않도록
       try { sessionStorage.setItem(SS_KEY, String(clickT)); } catch {}
     }
   }, true);
   window.addEventListener('popstate', () => { popT = Date.now(); });
+  // 뒤로가기로 크롬이 이전 화면을 그대로 되살린 경우: 예전 상태가 남아 있으니 기록을 새로 받고 이동을 다시 보고
+  window.addEventListener('pageshow', async (e) => {
+    if (!e.persisted) return;
+    popT = Date.now();
+    clickT = 0;
+    const res = await send({ type: 'NAMU_HELLO' });
+    setRace(res?.race || null);
+    if (res?.ending) showEnd(res.ending.board, res.ending.until);
+    popT = Date.now();
+    lastUrl = null;
+    check();
+  });
+
+  // ---------- 뒤로가기 막기 ----------
+  // 단축키와 마우스 옆 버튼은 막음 (위반으로 세지 않음). 브라우저의 ← 버튼은 막을 수 없어서 첫 번째는 경고, 두 번째는 실격
+  const MAC = /Mac/i.test(navigator.platform);
+  const backNotice = () => toast('레이스 중에는 뒤로가기·앞으로가기를 쓸 수 없어요.', 3000, 'warning');
+  window.addEventListener('keydown', (e) => {
+    if (!blocking()) return;
+    const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+    const hit = e.key === 'BrowserBack' || e.key === 'BrowserForward'
+      || (MAC ? e.metaKey && (e.key === '[' || e.key === ']' || (arrow && e.target !== host)) : e.altKey && arrow);
+    if (!hit) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    backNotice();
+  }, true);
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'auxclick']) {
+    window.addEventListener(type, (e) => {
+      if (!blocking() || (e.button !== 3 && e.button !== 4)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (type === 'mouseup') backNotice();
+    }, true);
+  }
 
   async function send(msg) {
     try { return await chrome.runtime.sendMessage(msg); } catch { return null; }
@@ -121,10 +159,12 @@
     }
     if (location.pathname.startsWith('/w/')) lastDocUrl = url;
     if (!race) return;
-    const res = await send({ type: 'NAV', nav: { url, t: Date.now(), clickT, popT } });
+    // 응답을 기다리는 동안 누른 링크까지 지우면 다음 이동이 위반으로 잡히므로, 보내기 전에 지움
+    const nav = { url, t: Date.now(), clickT, popT };
     clickT = 0;
     popT = 0;
     try { sessionStorage.removeItem(SS_KEY); } catch {}
+    const res = await send({ type: 'NAV', nav });
     if (res) setRace(res.race);
   }
 
@@ -136,6 +176,7 @@
   let deadEnd = false;
   let deadKey = null;
   let deadSince = 0;
+  let deadClosed = null; // 알림을 닫은 문서 주소
   const docTitle = (href) => {
     try {
       const u = new URL(href, location.href);
@@ -202,6 +243,19 @@
     ret.title = !race.canReturn ? '돌아갈 문서가 없어요.'
       : deadEnd ? `'${race.returnTitle}'(으)로 돌아가요. 규칙 위반이 아니고 클릭 1번으로만 세요.`
       : '누를 수 있는 링크가 하나도 없는 막다른 문서에서만 쓸 수 있어요.';
+    // 버튼이 켜지면 깜빡이고 화면 위 가운데에 알림. 문서를 떠날 때까지 남아 있음 (✕를 누르면 이 문서에서는 다시 안 뜸)
+    const on = !ret.disabled;
+    ret.classList.toggle('on', on);
+    root.querySelector('.dpop').hidden = !on || deadClosed === deadKey;
+    root.querySelector('.dt').textContent = race.returnTitle || '';
+  }
+  async function goBack() {
+    if (!race?.canReturn) return;
+    updateDeadEnd();
+    if (!deadEnd) { toast('이 문서에는 누를 수 있는 링크가 있어요. 막다른 문서에서만 돌아갈 수 있어요.', 3000, 'warning'); return; }
+    const res = await send({ type: 'RETURN' });
+    if (res?.returnTo) toast(`이전 문서 '${res.returnTo}'(으)로 돌아가요. (클릭 +1)`, 2500, 'info');
+    if (res?.race) setRace(res.race);
   }
 
   // ---------- HUD ----------
@@ -229,7 +283,7 @@
       <style>
         /* Ant Design 5 토큰 (게임 페이지와 같은 디자인) */
         :host{all:initial}
-        .wrap,.toast,.cpop{
+        .wrap,.toast,.cpop,.dpop{
           --primary:#1677ff;--primary-bg:#e6f4ff;--primary-border:#91caff;
           --success:#52c41a;--success-text:#389e0d;--error:#ff4d4f;--error-bg:#fff2f0;--error-border:#ffccc7;--gold:#faad14;
           --text:rgba(0,0,0,.88);--text2:rgba(0,0,0,.65);--text3:rgba(0,0,0,.45);
@@ -239,7 +293,7 @@
           color:var(--text);
         }
         @media (prefers-color-scheme: dark){
-          .wrap,.toast,.cpop{--primary:#1668dc;--primary-bg:#111a2c;--primary-border:#15325b;--success:#49aa19;--success-text:#6abe39;
+          .wrap,.toast,.cpop,.dpop{--primary:#1668dc;--primary-bg:#111a2c;--primary-border:#15325b;--success:#49aa19;--success-text:#6abe39;
             --error:#dc4446;--error-bg:#2c1618;--error-border:#5b2526;--gold:#d89614;
             --text:rgba(255,255,255,.85);--text2:rgba(255,255,255,.65);--text3:rgba(255,255,255,.45);
             --border:#303030;--fill:rgba(255,255,255,.08);--bg:#1f1f1f}
@@ -263,6 +317,24 @@
           font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px}
         .acts button:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
         .acts button:disabled{color:var(--text3);cursor:not-allowed;background:var(--fill)}
+        .acts .ret.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600;animation:glow 1.2s ease-in-out infinite}
+        .acts .ret.on:hover:not(:disabled){color:#fff;filter:brightness(1.1)}
+        @keyframes glow{50%{box-shadow:0 0 0 5px var(--primary-border)}}
+        /* 막다른 문서 알림: 화면 위 가운데 */
+        .dpop{position:fixed;top:72px;left:0;right:0;margin:0 auto;width:min(360px,calc(100vw - 32px));padding:16px 20px;border-radius:12px;
+          background:var(--bg);border:2px solid var(--primary);box-shadow:var(--shadow);pointer-events:auto;text-align:center;animation:drop .3s ease-out}
+        @keyframes drop{from{opacity:0;transform:translateY(-16px)}}
+        .dpop .dh{font-size:16px;font-weight:700;margin-bottom:4px;padding:0 20px}
+        .dpop .dm{font-size:13px;color:var(--text2);margin-bottom:12px;word-break:keep-all;overflow-wrap:anywhere}
+        .dpop .dm b{color:var(--text)}
+        .dpop .db{width:100%;height:36px;border:0;border-radius:8px;background:var(--primary);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+        .dpop .db:hover{filter:brightness(1.1)}
+        .dpop .dx{position:absolute;top:8px;right:8px;width:28px;height:28px;border:0;border-radius:6px;background:none;color:var(--text3);font:inherit;cursor:pointer}
+        .dpop .dx:hover{background:var(--fill)}
+        .bpop{border-color:var(--error);z-index:1}
+        .bpop .dh{color:var(--error);padding:0}
+        .bpop .db{background:var(--error)}
+        @media (prefers-reduced-motion: reduce){.acts .ret.on,.dpop{animation:none}}
         .hint{margin-top:8px;font-size:12px;line-height:1.55;padding:8px 10px;border-radius:6px;background:var(--primary-bg);color:var(--text)}
         .hint b{color:var(--primary)}
         .pen{margin-top:6px;font-size:12px;color:var(--gold)}
@@ -342,13 +414,29 @@
         .es{color:var(--text3);margin-bottom:20px}
         .eb{width:100%;height:40px;border:0;border-radius:8px;background:var(--primary);color:#fff;font:inherit;font-size:16px;cursor:pointer}
         .eb:hover{filter:brightness(1.1)}
+        .en{margin-bottom:12px;font-weight:600;font-variant-numeric:tabular-nums}
+        .ek{width:100%;height:36px;margin-top:8px;border:0;border-radius:8px;background:none;color:var(--text3);font:inherit;cursor:pointer}
+        .ek:hover{color:var(--text)}
       </style>
       <div class="end" hidden><div class="card">
         <span class="ei"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3M8.5 20h7M9.5 17h5v3h-5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
         <div class="et">게임 완료!</div><div class="ew"></div><div class="es"></div>
-        <button class="eb">닫기</button>
+        <div class="en"></div>
+        <button class="eb">지금 게임으로 돌아가기</button>
+        <button class="ek">이 탭 닫지 않기</button>
       </div></div>
       <div class="toast"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor"/><path class="mark" d="M8 12.2l2.8 2.8L16 9.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="msg"></span></div>
+      <div class="dpop" role="alert" hidden>
+        <button type="button" class="dx" aria-label="알림 닫기">✕</button>
+        <div class="dh">막다른 문서예요!</div>
+        <div class="dm">누를 수 있는 링크가 없어요.<br><b class="dt"></b> 문서로 돌아갈 수 있어요.<br>규칙 위반이 아니고 클릭 1번으로 세요.</div>
+        <button type="button" class="db">↩ 이전 문서로</button>
+      </div>
+      <div class="dpop bpop" role="alert" hidden>
+        <div class="dh bh"></div>
+        <div class="dm bm"></div>
+        <button type="button" class="db bok">확인</button>
+      </div>
       <div class="cpop" hidden><div class="ct">💬 새 메시지 · 눌러서 보기</div><div class="cm"></div></div>
       <div class="wrap">
         <div class="chat">
@@ -379,15 +467,12 @@
           <ol></ol>
         </div>
       </div>`;
-    root.querySelector('.eb').addEventListener('click', () => { root.querySelector('.end').hidden = true; if (!race) removeHud(); });
-    root.querySelector('.ret').addEventListener('click', async () => {
-      if (!race?.canReturn) return;
-      updateDeadEnd();
-      if (!deadEnd) { toast('이 문서에는 누를 수 있는 링크가 있어요. 막다른 문서에서만 돌아갈 수 있어요.', 3000, 'warning'); return; }
-      const res = await send({ type: 'RETURN' });
-      if (res?.returnTo) toast(`이전 문서 '${res.returnTo}'(으)로 돌아가요. (클릭 +1)`, 2500, 'info');
-      if (res?.race) setRace(res.race);
-    });
+    root.querySelector('.eb').addEventListener('click', () => send({ type: 'END_NOW' }));
+    root.querySelector('.ek').addEventListener('click', () => { send({ type: 'END_KEEP' }); hideEnd(); });
+    root.querySelector('.ret').addEventListener('click', goBack);
+    root.querySelector('.db').addEventListener('click', goBack);
+    root.querySelector('.bok').addEventListener('click', hideAlert);
+    root.querySelector('.dx').addEventListener('click', () => { deadClosed = deadKey; updateReturnBtn(); });
     root.querySelector('.hintb').addEventListener('click', async () => {
       if (!race || race.finished) return;
       if (!race.hintText) {
@@ -440,7 +525,34 @@
     document.documentElement.appendChild(host);
     timer = setInterval(updateTime, 500);
   }
+  // 뒤로가기 경고와 실격 알림: '확인'을 누를 때까지 남아 있음.
+  // 원래 문서로 되돌리면서 새로고침되므로 sessionStorage에 적어 두고 새 페이지에서도 보여줌
+  const ALERT_KEY = 'nr-alert';
+  const alertOpen = () => !!root && !root.querySelector('.bpop').hidden;
+  function showAlert(title, body) {
+    ensureHud();
+    root.querySelector('.bh').textContent = title;
+    root.querySelector('.bm').textContent = body;
+    root.querySelector('.bpop').hidden = false;
+    root.querySelector('.toast').classList.remove('show');
+    try { sessionStorage.setItem(ALERT_KEY, JSON.stringify({ title, body, at: Date.now() })); } catch {}
+  }
+  function hideAlert() {
+    try { sessionStorage.removeItem(ALERT_KEY); } catch {}
+    if (!root) return;
+    root.querySelector('.bpop').hidden = true;
+    if (!race && root.querySelector('.end').hidden) removeHud();
+  }
+  function replayAlert() {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(ALERT_KEY) || 'null');
+      if (v && Date.now() - v.at < 15000) showAlert(v.title, v.body);
+      else sessionStorage.removeItem(ALERT_KEY);
+    } catch {}
+  }
+
   function removeHud() {
+    clearInterval(endTimer);
     host?.remove();
     host = root = null;
     clearInterval(timer);
@@ -594,9 +706,23 @@
     return `<span class="legs">${Array.from({ length: total }, (_, i) => `<i class="${i < leg ? 'on' : i === leg && p.status === 'playing' ? 'cur' : ''}"></i>`).join('')}</span>`;
   }
 
-  // 게임 완료 알림 (화면 가운데)
-  function showEnd(board) {
+  // 게임 완료 알림 (화면 가운데) + 탭이 닫히기까지 카운트다운. 실제로 닫는 것은 background.js
+  let endTimer;
+  function hideEnd() {
+    clearInterval(endTimer);
+    if (!root) return;
+    root.querySelector('.end').hidden = true;
+    if (!race) removeHud();
+  }
+  function showEnd(board, until) {
     ensureHud();
+    const tick = () => {
+      const sec = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      if (root) root.querySelector('.en').textContent = `${sec}초 뒤에 이 탭이 닫혀요.`;
+    };
+    clearInterval(endTimer);
+    tick();
+    endTimer = setInterval(tick, 200);
     const players = board?.players || [];
     const winner = players.find((p) => p.status === 'finished');
     const mine = players.find((p) => p.me);
@@ -609,10 +735,12 @@
       sub = score(winner) + (board.mode === 'relay' && mine && mine.status !== 'finished' ? ` · 나는 ${num(mine.leg)}/${num(board.total)}단계` : '');
     }
     root.querySelector('.ew').innerHTML = w;
-    root.querySelector('.es').textContent = (sub ? sub + ' · ' : '') + '게임 탭에서 결과를 확인하세요.';
+    root.querySelector('.es').textContent = sub;
     root.querySelector('.end').hidden = false;
     root.querySelector('.wrap').hidden = true;
     root.querySelector('.cpop').hidden = true;
+    root.querySelector('.dpop').hidden = true;
+    root.querySelector('.bpop').hidden = true;
     root.querySelector('.toast').classList.remove('show');
   }
 
@@ -658,9 +786,15 @@
     const prevDq = !!race?.dq;
     race = r;
     updateBlockStyle();
-    if (!race) return removeHud();
+    if (!race) {
+      if (!alertOpen()) return removeHud();
+      // 실격되면 기록이 바로 끊기지만, 실격 알림은 '확인'을 누를 때까지 남김
+      for (const q of ['.wrap', '.cpop', '.dpop']) root.querySelector(q).hidden = true;
+      return;
+    }
     const sameRace = prevKey === `${race.code}/${race.round}`;
     if (!sameRace) seenFinished = null;
+    if (!sameRace && prevKey) hideAlert(); // 다음 판이면 지난 경고는 치움
     // 자동 조종 브라우저(셀레니움 같은 봇)로 레이스를 하면 바로 실격
     if (navigator.webdriver === true && !race.finished && !race.dq && botSent !== `${race.code}/${race.round}`) {
       botSent = `${race.code}/${race.round}`;
@@ -690,8 +824,9 @@
       const what = { back: '뒤로가기는', other: '링크가 아닌 이동(주소창 등)은', find: '찾기(Ctrl+F)는', auto: '프로그램이 누른 클릭은', bot: '자동 조종 브라우저는' }[last?.kind] || '규칙 위반은';
       const whatName = { back: '뒤로가기', other: '링크가 아닌 이동', find: '찾기(Ctrl+F)', auto: '프로그램 클릭', bot: '자동 조종 브라우저' }[last?.kind] || '규칙 위반';
       const fix = ['find', 'auto', 'bot'].includes(last?.kind) ? '' : ' 원래 문서로 되돌렸어요.';
-      if (race.dq && last?.kind === 'bot') stickyToast('🚫 실격! 자동 조종 브라우저(봇)로는 게임할 수 없어요.', 8000, 'warning');
-      else if (race.dq) stickyToast(`🚫 실격! 규칙 위반이 ${race.violations}회예요. (마지막: ${whatName})`, 8000, 'warning');
+      if (race.dq && last?.kind === 'bot') showAlert('🚫 실격됐어요', '자동 조종 브라우저(봇)로는 게임할 수 없어요.');
+      else if (race.dq) showAlert('🚫 실격됐어요', `규칙 위반이 ${race.violations}회예요. (마지막: ${whatName})`);
+      else if (last?.kind === 'back') showAlert('⚠️ 이전 페이지로 돌아가면 실격입니다', `원래 문서로 되돌렸어요. 한 번 더 위반하면 바로 실격이에요. (위반 ${race.violations}/${race.maxStrikes || 2})`);
       else if (race.violations >= (race.maxStrikes || 2) - 1) stickyToast(`⚠️ ${what} 금지예요!${fix} 한 번 더 위반하면 실격이에요. (${race.violations}/${race.maxStrikes || 2})`, 6000, 'warning');
       else stickyToast(`⚠️ ${what} 금지예요!${fix} (위반 ${race.violations}/${race.maxStrikes || 2})`, 5000, 'warning');
     } else if (sameRace && race.dq && !prevDq) toast('🚫 실격됐어요.', 6000, 'warning');
@@ -711,13 +846,13 @@
   }
 
   chrome.runtime.onMessage.addListener((msg) => {
+    if (msg.type === 'END_FAIL') { hideEnd(); toast('게임 탭을 찾지 못해서 이 탭을 닫지 않았어요.', 4000, 'warning'); return; }
     if (msg.type !== 'HUD') return;
     if (msg.awayWarn && msg.race) setTimeout(() => toast(`👀 레이스 중에 다른 탭을 봤어요. 결과에 표시돼요. (${msg.race.away}회)`, 5000, 'warning'), 300);
-    if (!msg.race && msg.ended && race) {
-      const board = msg.board || race.board;
+    if (!msg.race && msg.ended) {
       race = null;
       updateBlockStyle();
-      showEnd(board); // '닫기'를 누르면 사라짐
+      showEnd(msg.board, msg.until);
       return;
     }
     setRace(msg.race);
@@ -725,8 +860,10 @@
 
   // 시작: 이 탭이 레이스 탭인지 확인
   send({ type: 'NAMU_HELLO' }).then((res) => {
+    if (res?.ending) showEnd(res.ending.board, res.ending.until);
     if (res?.race) setRace(res.race);
     if (res?.race) replayStickyToast();
+    if (res?.race) replayAlert();
     check();
     setInterval(check, 250);
     setInterval(() => { if (race) updateDeadEnd(); }, 500);

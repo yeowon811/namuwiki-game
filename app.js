@@ -119,6 +119,8 @@ function syncExt() {
       return w ? { until: w.until - clockOffset, who: w.who.map((p) => p.id), names: w.who.map((p) => p.name), winners: room.winners || 1 } : null;
     })(),
   });
+  // 도착한 뒤 게임 페이지를 새로고침했으면 이어서 (판이 끝난 것을 알려줘야 나무위키 탭이 닫힘)
+  if (!racing && !ext.sentKey && !ext.leftKey && extRaceIsCurrent()) ext.sentKey = raceKey();
   if (racing && ext.sentKey !== raceKey()) {
     ext.sentKey = raceKey();
     toExt('RACE', {
@@ -135,9 +137,15 @@ function syncExt() {
       ext.sentKey = null;
       ext.boardSent = null;
       ext.chatSent = null;
+      ext.leftKey = inRound ? raceKey() : null; // 포기·실격으로 먼저 빠짐
       toExt('STOP', { ended: !inRound, board: makeBoard() });
       return;
     }
+  }
+  // 먼저 빠진 사람도 판이 끝나면 알려서 나무위키 탭이 닫히게 함 (확장 프로그램 1.10.0부터)
+  if (ext.leftKey && ph === 'results') {
+    if (ext.leftKey === raceKey()) toExt('STOP', { ended: true, board: makeBoard() });
+    ext.leftKey = null;
   }
   // 나무위키 탭에 실시간 순위 보내기
   if (ext.sentKey && ext.sentKey === raceKey()) {
