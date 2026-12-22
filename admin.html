@@ -7,35 +7,19 @@
   <meta name="robots" content="noindex" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=38" />
   <style>
     .adm-wrap { max-width: 880px; }
-    .adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    .adm-table th, .adm-table td { padding: 10px 8px; border-bottom: 1px solid var(--color-border-secondary); text-align: left; vertical-align: middle; }
-    .adm-table th { color: var(--color-text-tertiary); font-weight: 500; font-size: 12px; white-space: nowrap; }
-    .adm-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
-    .adm-table .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
-    .adm-table .nick { font-weight: 600; white-space: nowrap; }
     .notice-form { display: flex; flex-direction: column; gap: 8px; }
     .notice-form textarea { height: auto; padding: 8px 12px; resize: vertical; font: inherit; line-height: 1.5; }
     .notice-acts { display: flex; gap: 8px; flex-wrap: wrap; }
     .notice-now { margin-top: 6px; padding: 10px 12px; border-radius: 8px; background: var(--color-fill-quaternary, #f5f5f5); }
     .notice-now .nt { font-weight: 600; color: var(--color-text); }
     .notice-now .nb { white-space: pre-wrap; word-break: break-word; font-size: 13px; margin-top: 4px; }
-    .adm-table .pick { width: 28px; padding-right: 0; }
-    .adm-table .pick input { width: 16px; height: 16px; vertical-align: middle; cursor: pointer; }
-    .adm-table tr.picked td { background: var(--color-primary-bg); }
-    .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 10px 12px; border-radius: 8px; background: var(--color-fill-quaternary, #f5f5f5); }
-    .bulk-bar .bulk-title { font-weight: 600; font-size: 14px; margin-right: 4px; }
-    .bulk-bar #bulk-amount { width: 170px; height: 32px; }
-    .adm-table td.seen { white-space: nowrap; font-size: 13px; }
-    .on-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 3px var(--color-success-bg); }
-    .adm-scroll { overflow-x: auto; padding: 0 16px 8px; }
-    .adm-empty { padding: 24px; text-align: center; color: var(--color-text-tertiary); }
-    .adm-search { margin: 12px 16px; }
     .btn-danger { color: var(--color-error); border-color: var(--color-error-border); }
     .btn-danger:hover:not(:disabled) { color: #fff; background: var(--color-error); border-color: var(--color-error); }
-    .adm-msg { padding: 32px 16px; text-align: center; }
+    #adm-main:not(.hidden) { display: flex; flex-direction: column; gap: 16px; }
+    .adm-acts { display: flex; gap: 8px; }
   </style>
 </head>
 <body>
@@ -43,14 +27,24 @@
     <div class="app-header-inner">
       <div class="brand"><span class="brand-mark">⚙</span>관리자</div>
       <div class="header-right">
-        <span id="hdr-user" class="hdr-user"></span>
+        <button id="btn-logout" class="btn btn-text btn-sm hidden" type="button">로그아웃</button>
         <a class="header-link" href="./">게임으로</a>
       </div>
     </div>
   </header>
 
   <main id="app" class="adm-wrap">
-    <div id="adm-gate" class="card"><div class="adm-msg text-secondary">불러오는 중…</div></div>
+    <div id="adm-gate" class="card hidden">
+      <div class="card-head"><span class="card-title">관리자 로그인</span></div>
+      <div class="card-body">
+        <form id="login-form">
+          <div class="form-item"><label for="login-id" class="form-label">아이디</label><input id="login-id" class="input input-lg" autocomplete="username" autocapitalize="off" spellcheck="false" /></div>
+          <div class="form-item form-item-last"><label for="login-pw" class="form-label">비밀번호</label><input id="login-pw" class="input input-lg" type="password" autocomplete="current-password" /></div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit">로그인</button>
+          <p id="login-error" class="form-error"></p>
+        </form>
+      </div>
+    </div>
 
     <div id="adm-main" class="hidden">
       <div class="card">
@@ -70,49 +64,9 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><span class="card-title"><span class="on-dot"></span>지금 접속 중</span><span id="online-count" class="text-tertiary"></span></div>
-        <div class="card-body"><p id="online-sum" class="text-secondary">불러오는 중…</p></div>
-        <div class="adm-scroll">
-          <table class="adm-table">
-            <thead><tr><th>닉네임</th><th>아이디</th><th>위치</th><th>마지막 변화</th></tr></thead>
-            <tbody id="online-list"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><span class="card-title">승인 대기 (예전 가입)</span><span id="pending-count" class="text-tertiary"></span></div>
-        <div class="adm-scroll">
-          <table class="adm-table">
-            <thead><tr><th>닉네임</th><th>아이디</th><th>이름</th><th>신청일</th><th></th></tr></thead>
-            <tbody id="pending-list"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><span class="card-title">회원</span><span id="member-count" class="text-tertiary"></span></div>
-        <input id="member-search" class="input adm-search" placeholder="닉네임, 아이디, 이름으로 찾기" style="width:calc(100% - 32px)" />
-        <div class="bulk-bar">
-          <span class="bulk-title">포인트 일괄 지급</span>
-          <input id="bulk-amount" class="input" type="number" step="1" placeholder="예) 500, 빼기는 -100" aria-label="지급할 포인트" />
-          <button id="bulk-give-picked" class="btn btn-sm btn-primary" type="button" disabled>선택한 회원에게</button>
-          <button id="bulk-give-all" class="btn btn-sm" type="button">모든 회원에게</button>
-          <span id="bulk-picked" class="text-tertiary small">0명 선택</span>
-          <button id="bulk-clear" class="btn btn-sm btn-text hidden" type="button">선택 해제</button>
-        </div>
-        <div class="adm-scroll">
-          <table class="adm-table">
-            <thead><tr><th class="pick"><input type="checkbox" id="pick-all" aria-label="보이는 회원 모두 선택"></th><th>닉네임</th><th>아이디</th><th>이름</th><th>접속</th><th class="num">포인트</th><th class="num">게임</th><th class="num">🥇/🥈/🥉</th><th class="num">👑</th><th></th></tr></thead>
-            <tbody id="member-list"></tbody>
-          </table>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-head"><span class="card-title">데이터 정리</span><button id="btn-cleanup" class="btn btn-sm btn-danger">지금 정리</button></div>
+        <div class="card-head"><span class="card-title">방 현황과 정리</span><span class="adm-acts"><button id="btn-refresh" class="btn btn-sm" type="button">새로고침</button><button id="btn-cleanup" class="btn btn-sm btn-danger" type="button">지금 정리</button></span></div>
         <div class="card-body">
           <p id="cleanup-stats" class="text-secondary">불러오는 중…</p>
-          <p id="nick-stats" class="text-secondary">닉네임 목록 확인 중…</p>
           <p class="text-tertiary small">2시간 넘게 활동이 없는 방은 시작 화면에 누가 들어올 때 자동으로 지워져요(30분에 한 번). 이 버튼은 지금 바로 정리해요.
             활동 기록이 없는 예전 방은 접속 중인 사람이 없을 때만 지워요.</p>
         </div>
@@ -121,6 +75,6 @@
     </div>
   </main>
   <div id="toast" class="message" role="status"></div>
-  <script type="module" src="admin.js?v=12"></script>
+  <script type="module" src="admin.js?v=13"></script>
 </body>
 </html>

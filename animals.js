@@ -1,11 +1,9 @@
-// 캐릭터(동물)와 액세서리 목록 + 상점 가격 + 액세서리 위치
+// 캐릭터(동물)와 액세서리 목록 + 액세서리 위치 (누구나 모두 쓸 수 있음)
 // 동물 그림: img/animals/{id}-{front|back|left1|left2|right1|right2|icon}.webp (키 360px로 맞춤)
 // 액세서리 그림: img/acc/{id}.webp
 // 옷 입은 그림: img/animals/outfit/{id}-{view}-{옷 id}.webp (기본 그림 둘레에 OUTFIT_PAD px 여백, 같은 크기·위치)
 // 목록(아이디)을 바꾸면 database.rules.json의 허용 목록도 같이 바꿔야 해요.
-export const FREE_ANIMAL = 'cat'; // 처음부터 쓸 수 있는 캐릭터
-export const ANIMAL_PRICE = 500;
-export const ACC_PRICE = 300;
+export const DEFAULT_ANIMAL = 'cat'; // 고르지 않았을 때의 캐릭터
 
 export const ANIMALS = [
   { id: 'cat', label: '고양이', emoji: '🐱' },
@@ -23,7 +21,7 @@ export const ANIMALS = [
 ];
 
 // 액세서리 부위: 부위마다 하나씩 착용
-// off: true인 부위는 잠시 숨김 (상점·고르기 목록에 안 나오고, 이미 착용한 것도 안 보임. 산 기록은 그대로 남음)
+// off: true인 부위는 잠시 숨김 (꾸미기·고르기 목록에 안 나오고, 이미 착용한 것도 안 보임)
 //   → 옷 입은 그림이 준비되면 off를 지워서 다시 켜요. (옷은 켜짐: 옷 입은 그림으로 통째로 바꿔 보여줌)
 const ALL_SLOTS = [
   { key: 'head', label: '모자' },
@@ -82,22 +80,17 @@ export const lookOutfitImgs = (look) => {
 };
 export const VIEWS = ['front', 'back', 'left1', 'left2', 'right1', 'right2'];
 
-// 가진 것 확인 (profile = users/{uid})
-export const ownsAnimal = (profile, id) => id === FREE_ANIMAL || profile?.owned?.animals?.[id] === true;
-export const ownsAcc = (profile, id) => profile?.owned?.acc?.[id] === true;
-
 // 저장된 모습에서 올바른 것만 남김 → { a, head, eyes, neck, body, feet, back } (액세서리 없으면 null)
-// profile을 주면 가진 것만 남김
-export function cleanLook(raw, profile = null) {
-  const a = animalOf(raw?.a) && (!profile || ownsAnimal(profile, raw.a)) ? raw.a : FREE_ANIMAL;
+export function cleanLook(raw) {
+  const a = animalOf(raw?.a) ? raw.a : DEFAULT_ANIMAL;
   const out = { a };
   for (const s of SLOTS) {
     const it = accOf(raw?.[s.key]);
-    out[s.key] = it && it.slot === s.key && (!profile || ownsAcc(profile, it.id)) ? it.id : null;
+    out[s.key] = it && it.slot === s.key ? it.id : null;
   }
   return out;
 }
-// 액세서리 한 개 그림 (상점·고르기 목록용)
+// 액세서리 한 개 그림 (꾸미기·고르기 목록용)
 export const accHtml = (it, cls = '') => `<img class="${cls}" src="${accImg(it.id)}" alt="${it.label}" draggable="false">`;
 
 // ---------- 액세서리 위치 ----------

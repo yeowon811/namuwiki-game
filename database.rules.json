@@ -3,172 +3,29 @@
     ".read": false,
     ".write": false,
     "admins": {
-      ".read": "auth != null"
-    },
-    "ids": {
-      ".read": "auth != null",
-      "$id": {
-        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && auth.provider !== 'anonymous') || root.child('admins').child(auth.uid).val() === true)",
-        ".validate": "$id.matches(/^[a-z0-9_]{4,16}$/)"
-      }
-    },
-    "private": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",
-        ".write": "auth != null && ((auth.uid === $uid && !data.exists()) || root.child('admins').child(auth.uid).val() === true)",
-        "name": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
-        }
-      }
-    },
-    "users": {
-      ".read": "auth != null",
-      "$uid": {
-        ".write": "auth != null && ((auth.uid === $uid && auth.provider !== 'anonymous' && !data.exists() && newData.child('approved').val() === true && newData.child('points').val() === 0) || root.child('admins').child(auth.uid).val() === true)",
-        "id": {
-          ".validate": "newData.isString() && newData.parent().parent().parent().child('ids').child(newData.val()).val() === $uid"
-        },
-        "approved": {
-          ".write": "auth != null && auth.uid === $uid && newData.val() === true && data.parent().child('suspended').val() !== true",
-          ".validate": "newData.isBoolean()"
-        },
-        "nick": {
-          ".write": "auth != null && auth.uid === $uid && data.exists() && data.parent().child('approved').val() === true",
-          ".validate": "newData.isString() && newData.val().length >= 1 && (newData.val().length <= 8 || newData.val() === data.val()) && (!data.exists() || newData.val() === data.val() || root.child('admins').child(auth.uid).val() === true || (root.child('nicks').child(data.val().toLowerCase().replace(' ', '').replace('.', '_').replace('$', '_').replace('#', '_').replace('[', '_').replace(']', '_').replace('/', '_')).exists() && root.child('nicks').child(data.val().toLowerCase().replace(' ', '').replace('.', '_').replace('$', '_').replace('#', '_').replace('[', '_').replace(']', '_').replace('/', '_')).val() !== $uid) || newData.parent().child('points').val() === data.parent().child('points').val() - 300) && (newData.val() === data.val() || root.child('admins').child(auth.uid).val() === true || newData.parent().parent().parent().child('nicks').child(newData.val().toLowerCase().replace(' ', '').replace('.', '_').replace('$', '_').replace('#', '_').replace('[', '_').replace(']', '_').replace('/', '_')).val() === $uid)"
-        },
-        "points": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('approved').val() === true",
-          ".validate": "newData.isNumber() && newData.val() >= 0 && ((!data.exists() && newData.val() === 0) || newData.val() === data.val() || (auth.uid === $uid && newData.val() < data.val()) || (auth.uid === $uid && (newData.parent().child('lastWin/code').val() !== data.parent().child('lastWin/code').val() || newData.parent().child('lastWin/round').val() !== data.parent().child('lastWin/round').val()) && newData.val() === data.val() + newData.parent().child('lastWin/amt').val()) || (newData.parent().child('lastDaily/date').val() !== data.parent().child('lastDaily/date').val() && newData.val() === data.val() + newData.parent().child('lastDaily/amt').val()) || root.child('admins').child(auth.uid).val() === true || (auth.uid === $uid && (newData.parent().child('lastQuest/id').val() !== data.parent().child('lastQuest/id').val() || newData.parent().child('lastQuest/day').val() !== data.parent().child('lastQuest/day').val()) && newData.val() === data.val() + newData.parent().child('lastQuest/amt').val()))"
-        },
-        "lastWin": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.hasChildren(['code', 'round', 'amt']) && (newData.child('amt').val() === 100 || newData.child('amt').val() === 50 || newData.child('amt').val() === 30) && root.child('rooms').child(newData.child('code').val()).child('round').val() === newData.child('round').val() && root.child('rooms').child(newData.child('code').val()).child('state').val() === 'results' && root.child('rooms').child(newData.child('code').val()).child('players').child($uid).child('status').val() === 'finished' && newData.child('rid').isString() && (root.child('rooms').child(newData.child('code').val()).child('rid').val() === newData.child('rid').val()     || (!root.child('rooms').child(newData.child('code').val()).child('rid').exists() && newData.child('rid').val() === newData.child('code').val())) && (!root.child('claims').child(newData.child('rid').val()).child($uid).exists() || root.child('claims').child(newData.child('rid').val()).child($uid).val() < newData.child('round').val()) && newData.parent().parent().parent().child('claims').child(newData.child('rid').val()).child($uid).val() === newData.child('round').val() && newData.child('day').val() === ((now + 32400000 - (now + 32400000) % 86400000) / 86400000) && newData.child('n').isNumber() && newData.child('n').val() <= 20 && ((data.child('day').val() === ((now + 32400000 - (now + 32400000) % 86400000) / 86400000) && newData.child('n').val() === data.child('n').val() + 1) || (data.child('day').val() !== ((now + 32400000 - (now + 32400000) % 86400000) / 86400000) && newData.child('n').val() === 1))"
-        },
-        "lastDaily": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('approved').val() === true",
-          ".validate": "newData.hasChildren(['date', 'amt']) && (newData.child('amt').val() === 200 || newData.child('amt').val() === 150 || newData.child('amt').val() === 100) && root.child('daily').child(newData.child('date').val()).child('best').child($uid).exists() && !root.child('dailyPaid').child(newData.child('date').val()).exists() && newData.parent().parent().parent().child('dailyPaid').child(newData.child('date').val()).exists()"
-        },
-        "lastGame": {
-          ".write": "auth != null && auth.uid === $uid"
-        },
-        "stats": {
-          "$k": {
-            ".write": "auth != null && (auth.uid === $uid || (root.child('users').child(auth.uid).child('approved').val() === true && !root.child('dailyPaid').child(newData.parent().parent().child('lastDaily/date').val()).exists() && newData.parent().parent().parent().parent().child('dailyPaid').child(newData.parent().parent().child('lastDaily/date').val()).exists()))",
-            ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val())"
-          }
-        },
-        "owned": {
-          "animals": {
-            "$a": {
-              ".write": "auth != null && ((auth.uid === $uid && newData.exists()) || root.child('admins').child(auth.uid).val() === true)",
-              ".validate": "newData.val() === true && $a.matches(/^(rabbit|penguin|chick|panda|dog|dinosaur|bear|fox|sheep|hamster|shark)$/) && (data.exists() || root.child('admins').child(auth.uid).val() === true || newData.parent().parent().parent().child('points').val() === data.parent().parent().parent().child('points').val() - 500)"
-            }
-          },
-          "acc": {
-            "$i": {
-              ".write": "auth != null && ((auth.uid === $uid && newData.exists()) || root.child('admins').child(auth.uid).val() === true)",
-              ".validate": "newData.val() === true && $i.matches(/^(crown|beanie|cap|beret|glasses|sunglasses|heartglasses|bowtie|scarf|hoodie|raincoat|overalls|dress|sneakers|boots|backpack)$/) && (data.exists() || root.child('admins').child(auth.uid).val() === true || newData.parent().parent().parent().child('points').val() === data.parent().parent().parent().child('points').val() - 300)"
-            }
-          },
-          "themes": {
-            "$t": {
-              ".write": "auth != null && ((auth.uid === $uid && newData.exists()) || root.child('admins').child(auth.uid).val() === true)",
-              ".validate": "newData.val() === true && $t.matches(/^[a-z0-9_]{1,20}$/) && $t !== 'default' && (data.exists() || root.child('admins').child(auth.uid).val() === true || newData.parent().parent().parent().child('points').val() === data.parent().parent().parent().child('points').val() - 1000)"
-            }
-          }
-        },
-        "look": {
-          ".write": "auth != null && auth.uid === $uid",
-          "a": {
-            ".validate": "newData.isString() && (newData.val() === 'cat' || newData.parent().parent().child('owned/animals').child(newData.val()).val() === true)"
-          },
-          "head": {
-            ".validate": "newData.isString() && newData.val().matches(/^(crown|beanie|cap|beret)$/) && newData.parent().parent().child('owned/acc').child(newData.val()).val() === true"
-          },
-          "eyes": {
-            ".validate": "newData.isString() && newData.val().matches(/^(glasses|sunglasses|heartglasses)$/) && newData.parent().parent().child('owned/acc').child(newData.val()).val() === true"
-          },
-          "neck": {
-            ".validate": "newData.isString() && newData.val().matches(/^(bowtie|scarf)$/) && newData.parent().parent().child('owned/acc').child(newData.val()).val() === true"
-          },
-          "body": {
-            ".validate": "newData.isString() && newData.val().matches(/^(hoodie|raincoat|overalls|dress)$/) && newData.parent().parent().child('owned/acc').child(newData.val()).val() === true"
-          },
-          "feet": {
-            ".validate": "newData.isString() && newData.val().matches(/^(sneakers|boots)$/) && newData.parent().parent().child('owned/acc').child(newData.val()).val() === true"
-          },
-          "back": {
-            ".validate": "newData.isString() && newData.val().matches(/^(backpack)$/) && newData.parent().parent().child('owned/acc').child(newData.val()).val() === true"
-          },
-          "$other": {
-            ".validate": false
-          }
-        },
-        "quest": {
-          ".write": "auth != null && auth.uid === $uid"
-        },
-        "questClaims": {
-          "$q": {
-            ".write": "auth != null && auth.uid === $uid",
-            ".validate": "newData.isNumber() && newData.val() === ((now + 32400000 - (now + 32400000) % 86400000) / 86400000)"
-          }
-        },
-        "lastQuest": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.hasChildren(['id', 'day', 'amt']) && newData.child('day').val() === ((now + 32400000 - (now + 32400000) % 86400000) / 86400000) && (newData.child('id').val() === 'attend' || (((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 0 && (newData.child('id').val() === 'games3' || newData.child('id').val() === 'dailytry')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 1 && (newData.child('id').val() === 'games3' || newData.child('id').val() === 'relay1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 2 && (newData.child('id').val() === 'games3' || newData.child('id').val() === 'nohint1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 3 && (newData.child('id').val() === 'games3' || newData.child('id').val() === 'clicks1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 4 && (newData.child('id').val() === 'games3' || newData.child('id').val() === 'time1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 5 && (newData.child('id').val() === 'games3' || newData.child('id').val() === 'fast5')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 6 && (newData.child('id').val() === 'dailytry' || newData.child('id').val() === 'relay1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 7 && (newData.child('id').val() === 'dailytry' || newData.child('id').val() === 'nohint1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 8 && (newData.child('id').val() === 'dailytry' || newData.child('id').val() === 'clicks1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 9 && (newData.child('id').val() === 'dailytry' || newData.child('id').val() === 'time1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 10 && (newData.child('id').val() === 'dailytry' || newData.child('id').val() === 'fast5')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 11 && (newData.child('id').val() === 'relay1' || newData.child('id').val() === 'nohint1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 12 && (newData.child('id').val() === 'relay1' || newData.child('id').val() === 'clicks1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 13 && (newData.child('id').val() === 'relay1' || newData.child('id').val() === 'time1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 14 && (newData.child('id').val() === 'relay1' || newData.child('id').val() === 'fast5')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 15 && (newData.child('id').val() === 'nohint1' || newData.child('id').val() === 'clicks1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 16 && (newData.child('id').val() === 'nohint1' || newData.child('id').val() === 'time1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 17 && (newData.child('id').val() === 'nohint1' || newData.child('id').val() === 'fast5')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 18 && (newData.child('id').val() === 'clicks1' || newData.child('id').val() === 'time1')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 19 && (newData.child('id').val() === 'clicks1' || newData.child('id').val() === 'fast5')) || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 21) === 20 && (newData.child('id').val() === 'time1' || newData.child('id').val() === 'fast5'))) || (((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 4) === 0 && newData.child('id').val() === 'win1') || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 4) === 1 && newData.child('id').val() === 'games5') || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 4) === 2 && newData.child('id').val() === 'allmodes') || ((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 4) === 3 && newData.child('id').val() === 'fast3')) || ((((((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) - ((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 4) / 4) + ((now + 32400000 - (now + 32400000) % 86400000) / 86400000)) % 4) === 0 && newData.child('id').val() === 'win3') || (((((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) - ((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 4) / 4) + ((now + 32400000 - (now + 32400000) % 86400000) / 86400000)) % 4) === 1 && newData.child('id').val() === 'dailytop3') || (((((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) - ((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 4) / 4) + ((now + 32400000 - (now + 32400000) % 86400000) / 86400000)) % 4) === 2 && newData.child('id').val() === 'games10') || (((((((now + 32400000 - (now + 32400000) % 86400000) / 86400000) - ((now + 32400000 - (now + 32400000) % 86400000) / 86400000) % 4) / 4) + ((now + 32400000 - (now + 32400000) % 86400000) / 86400000)) % 4) === 3 && newData.child('id').val() === 'fast2'))) && (((newData.child('id').val() === 'attend' || newData.child('id').val() === 'games3' || newData.child('id').val() === 'dailytry' || newData.child('id').val() === 'relay1' || newData.child('id').val() === 'nohint1' || newData.child('id').val() === 'clicks1' || newData.child('id').val() === 'time1' || newData.child('id').val() === 'fast5') && newData.child('amt').val() === 30) || ((newData.child('id').val() === 'win1' || newData.child('id').val() === 'games5' || newData.child('id').val() === 'allmodes' || newData.child('id').val() === 'fast3') && newData.child('amt').val() === 50) || ((newData.child('id').val() === 'win3' || newData.child('id').val() === 'dailytop3' || newData.child('id').val() === 'games10' || newData.child('id').val() === 'fast2') && newData.child('amt').val() === 80)) && newData.parent().child('questClaims').child(newData.child('id').val()).val() === ((now + 32400000 - (now + 32400000) % 86400000) / 86400000) && (!data.parent().child('questClaims').child(newData.child('id').val()).exists() || data.parent().child('questClaims').child(newData.child('id').val()).val() < ((now + 32400000 - (now + 32400000) % 86400000) / 86400000))"
-        },
-        "theme": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.isString() && newData.parent().child('owned/themes').child(newData.val()).val() === true"
-        },
-        "pwSet": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.val() === true"
-        },
-        "rcv": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.isString() && newData.val().length <= 128"
-        },
-        "rcvV": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.isNumber()"
-        }
-      }
-    },
-    "claims": {
-      ".read": "auth != null",
-      "$rid": {
-        "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.isNumber()"
-        }
+        ".read": "auth != null && auth.uid === $uid"
       }
     },
     "roomIndex": {
       ".read": "auth != null",
       "$code": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('approved').val() === true || auth.provider === 'anonymous')",
+        ".write": "auth != null",
         ".validate": "$code.matches(/^[A-Z0-9]{4}$/) && newData.child('lastActive').val() === now"
       }
     },
     "maint": {
       ".read": "auth != null",
       "lastCleanup": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('approved').val() === true",
+        ".write": "auth != null",
         ".validate": "newData.val() === now"
       }
     },
-    "dailyPaid": {
-      ".read": "auth != null",
-      "$date": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('approved').val() === true && !data.exists()"
-      }
-    },
     "rooms": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('approved').val() === true || root.child('admins').child(auth.uid).val() === true)",
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('approved').val() === true || auth.provider === 'anonymous') && (newData.exists() || data.child('hostId').val() === auth.uid || root.child('admins').child(auth.uid).val() === true || !data.child('hostId').exists() || !data.child('state').exists() || data.child('closed').exists() || root.child('roomIndex').child($code).child('lastActive').val() < now - 7200000 || (!root.child('roomIndex').child($code).exists() && data.child('createdAt').val() < now - 7200000))",
+        ".write": "auth != null && (newData.exists() || data.child('hostId').val() === auth.uid || root.child('admins').child(auth.uid).val() === true || !data.child('hostId').exists() || !data.child('state').exists() || data.child('closed').exists() || root.child('roomIndex').child($code).child('lastActive').val() < now - 7200000 || (!root.child('roomIndex').child($code).exists() && data.child('createdAt').val() < now - 7200000))",
         ".validate": "$code.matches(/^[A-Z0-9]{4}$/) && newData.hasChildren(['hostId', 'state']) && (!data.exists() || data.child('players').child(auth.uid).exists() || newData.child('players').child(auth.uid).exists() || root.child('admins').child(auth.uid).val() === true)",
         "mode": {
           ".validate": "newData.val() === 'time' || newData.val() === 'clicks' || newData.val() === 'relay'"
@@ -181,9 +38,6 @@
         },
         "state": {
           ".validate": "newData.val() === 'lobby' || newData.val() === 'playing' || newData.val() === 'results'"
-        },
-        "rid": {
-          ".validate": "newData.isString() && newData.val().length <= 64"
         },
         "chat": {
           "$msg": {
@@ -206,25 +60,25 @@
             },
             "char": {
               "a": {
-                ".validate": "newData.isString() && (newData.val() === 'cat' || root.child('users').child($pid).child('owned/animals').child(newData.val()).val() === true)"
+                ".validate": "newData.isString() && newData.val().matches(/^(cat|rabbit|penguin|chick|panda|dog|dinosaur|bear|fox|sheep|hamster|shark)$/)"
               },
               "head": {
-                ".validate": "newData.isString() && newData.val().matches(/^(crown|beanie|cap|beret)$/) && root.child('users').child($pid).child('owned/acc').child(newData.val()).val() === true"
+                ".validate": "newData.isString() && newData.val().matches(/^(crown|beanie|cap|beret)$/)"
               },
               "eyes": {
-                ".validate": "newData.isString() && newData.val().matches(/^(glasses|sunglasses|heartglasses)$/) && root.child('users').child($pid).child('owned/acc').child(newData.val()).val() === true"
+                ".validate": "newData.isString() && newData.val().matches(/^(glasses|sunglasses|heartglasses)$/)"
               },
               "neck": {
-                ".validate": "newData.isString() && newData.val().matches(/^(bowtie|scarf)$/) && root.child('users').child($pid).child('owned/acc').child(newData.val()).val() === true"
+                ".validate": "newData.isString() && newData.val().matches(/^(bowtie|scarf)$/)"
               },
               "body": {
-                ".validate": "newData.isString() && newData.val().matches(/^(hoodie|raincoat|overalls|dress)$/) && root.child('users').child($pid).child('owned/acc').child(newData.val()).val() === true"
+                ".validate": "newData.isString() && newData.val().matches(/^(hoodie|raincoat|overalls|dress)$/)"
               },
               "feet": {
-                ".validate": "newData.isString() && newData.val().matches(/^(sneakers|boots)$/) && root.child('users').child($pid).child('owned/acc').child(newData.val()).val() === true"
+                ".validate": "newData.isString() && newData.val().matches(/^(sneakers|boots)$/)"
               },
               "back": {
-                ".validate": "newData.isString() && newData.val().matches(/^(backpack)$/) && root.child('users').child($pid).child('owned/acc').child(newData.val()).val() === true"
+                ".validate": "newData.isString() && newData.val().matches(/^(backpack)$/)"
               },
               "$other": {
                 ".validate": false
@@ -329,7 +183,7 @@
     "lobbies": {
       ".read": "auth != null",
       "$code": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('approved').val() === true || auth.provider === 'anonymous')",
+        ".write": "auth != null",
         ".validate": "$code.matches(/^[A-Z0-9]{4}$/)",
         "name": {
           ".validate": "newData.isString() && newData.val().length <= 16"
@@ -344,12 +198,12 @@
       "$date": {
         ".validate": "$date.matches(/^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)",
         "puzzle": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('approved').val() === true && !data.exists()",
+          ".write": "auth != null && !data.exists()",
           ".validate": "newData.hasChildren(['start', 'targets'])"
         },
         "best": {
           "$pid": {
-            ".write": "auth != null && root.child('users').child(auth.uid).child('approved').val() === true && (auth.uid === $pid || root.child('admins').child(auth.uid).val() === true)",
+            ".write": "auth != null && (auth.uid === $pid || root.child('admins').child(auth.uid).val() === true)",
             ".validate": "newData.hasChildren(['name', 'ms'])",
             "name": {
               ".validate": "newData.isString() && newData.val().length <= 16"
@@ -359,47 +213,11 @@
             },
             "at": {
               ".validate": "newData.val() === now"
+            },
+            "a": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
             }
           }
-        }
-      }
-    },
-    "nicks": {
-      ".read": "auth != null",
-      "$k": {
-        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()) || root.child('admins').child(auth.uid).val() === true)",
-        ".validate": "newData.isString() && (root.child('admins').child(auth.uid).val() === true || newData.parent().parent().child('users').child(auth.uid).child('nick').val().toLowerCase().replace(' ', '').replace('.', '_').replace('$', '_').replace('#', '_').replace('[', '_').replace(']', '_').replace('/', '_') === $k)"
-      }
-    },
-    "presence": {
-      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
-      "$uid": {
-        ".write": "auth != null && auth.uid === $uid",
-        "conns": {
-          "$c": {
-            ".validate": "newData.hasChildren(['where', 'at']) && newData.child('at').isNumber()",
-            "where": {
-              ".validate": "newData.isString() && newData.val().matches(/^(home|shop|lobby|playing|results)$/)"
-            },
-            "room": {
-              ".validate": "newData.isString() && newData.val().length <= 8"
-            },
-            "daily": {
-              ".validate": "newData.isBoolean()"
-            },
-            "at": {
-              ".validate": "newData.isNumber()"
-            },
-            "$other": {
-              ".validate": false
-            }
-          }
-        },
-        "lastSeen": {
-          ".validate": "newData.isNumber()"
-        },
-        "$other": {
-          ".validate": false
         }
       }
     },
@@ -424,20 +242,6 @@
       },
       "$other": {
         ".validate": false
-      }
-    },
-    "vault": {
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === root.child('users').child($uid).child('rcv').val())",
-        ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['salt', 'iv', 'ct']) && newData.child('salt').isString() && newData.child('iv').isString() && newData.child('ct').isString() && newData.child('ct').val().length <= 2000"
-      }
-    },
-    "keys": {
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['salt', 'iv', 'ct']) && newData.child('salt').isString() && newData.child('iv').isString() && newData.child('ct').isString() && newData.child('ct').val().length <= 2000"
       }
     },
     "roomPw": {
