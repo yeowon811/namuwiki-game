@@ -755,3 +755,24 @@ body.has-ready-bar { padding-bottom: 96px; }
 .btn-warning-solid { background: var(--color-gold, #faad14); border-color: var(--color-gold, #faad14); color: #fff; }
 .btn-warning-solid:hover { filter: brightness(1.05); }
 #ext-update-dialog .steps-list { margin: 8px 0 12px; }
+
+/* 게임 방법 */
+.head-acts { display: flex; gap: 6px; }
+.howto-modal[open] { display: flex; flex-direction: column; width: min(480px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); }
+.howto-head { display: flex; justify-content: space-between; align-items: center; }
+.howto-body { height: 440px; min-height: 0; flex: 0 1 auto; overflow-y: auto; line-height: 1.6; word-break: keep-all; }
+.howto-icon { font-size: 40px; line-height: 1; text-align: center; margin: 16px 0 8px; }
+.howto-body h2 { margin: 0 0 12px; font-size: 20px; font-weight: 700; text-align: center; }
+.howto-body .steps-list li { margin: 8px 0; }
+.howto-body .steps-list, .howto-body .howto-list, .howto-body .alert { margin-bottom: 12px; }
+.howto-route { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 16px 0; }
+.howto-route span { padding: 4px 12px; border-radius: 16px; font-weight: 600; color: var(--color-primary); background: var(--color-primary-bg); }
+.howto-route .goal { color: #fff; background: var(--color-primary); }
+.howto-route i { font-style: normal; color: var(--color-text-tertiary); }
+.howto-list { list-style: none; margin: 0; padding: 0; }
+.howto-list li { padding: 8px 0; border-bottom: 1px solid var(--color-border-secondary, #f0f0f0); }
+.howto-list li b { display: block; }
+.howto-foot { align-items: center; }
+.howto-dots { display: flex; gap: 6px; margin-right: auto; }
+.howto-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-border, #d9d9d9); }
+.howto-dots i.on { background: var(--color-primary); }

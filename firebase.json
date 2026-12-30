@@ -1,0 +1,11 @@
+{
+  "hosting": {
+    "site": "wiki-race",
+    "public": ".",
+    "ignore": ["firebase.json", "**/.*", "**/.*/**", "**/node_modules/**", "extension/**", "*.zip", "*.md", "package.json", "package-lock.json", "dev-server.js", "database.rules.json"],
+    "headers": [
+      { "source": "**/*.@(html|js|css)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  }
+}

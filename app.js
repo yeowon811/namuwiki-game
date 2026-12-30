@@ -16,7 +16,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 const COUNTDOWN_MS = 3000;
-const MAX_PLAYERS = 30;
+const MAX_PLAYERS = 10;
 const HOST_TIMEOUT_MS = 30 * 1000; // 방장이 이 시간 이상 연결이 끊기면 방장을 넘김
 
 // ---------- 저장소 (실패해도 동작하도록) ----------
@@ -428,6 +428,17 @@ function uniqueName(players, name) {
   return out;
 }
 
+const fullMsg = () => `방이 가득 찼어요. (최대 ${MAX_PLAYERS}명)`;
+// 거의 동시에 들어와서 인원이 넘쳤으면 늦게 들어온 사람이 다시 나감
+async function leaveIfOverfull(code) {
+  const players = (await get(roomRef(code, 'players'))).val() || {};
+  const mine = players[playerId]?.joinedAt;
+  const before = Object.entries(players).filter(([id, p]) => id !== playerId && p?.name && (p.joinedAt || 0) <= mine).length;
+  if (before < MAX_PLAYERS) return;
+  await remove(roomRef(code, 'players', playerId));
+  throw new Error(fullMsg());
+}
+
 async function joinRoom(code, name) {
   const snap = await get(roomRef(code));
   if (!snap.exists()) throw new Error('존재하지 않는 방 코드예요.');
@@ -440,7 +451,7 @@ async function joinRoom(code, name) {
     await update(roomRef(code, 'players', playerId), patch);
   } else {
     if (!name) throw new Error('닉네임을 입력해주세요.');
-    if (Object.keys(players).length >= MAX_PLAYERS) throw new Error(`방이 가득 찼어요. (최대 ${MAX_PLAYERS}명)`);
+    if (Object.values(players).filter((p) => p?.name).length >= MAX_PLAYERS) throw new Error(fullMsg());
     // 게임 도중에 들어오면 'waiting'(관전) 상태로 있다가 다음 판부터 참가
     const record = { name: uniqueName(players, name), status: 'waiting', online: true, joinedAt: serverTimestamp(), char: myLook(), sid: TAB_ID };
     if (snap.val().locked && snap.val().hostId !== playerId) await joinLocked(code, record);
@@ -453,6 +464,7 @@ async function joinRoom(code, name) {
         await joinLocked(code, record);
       }
     }
+    await leaveIfOverfull(code);
   }
   enterRoom(code);
 }
@@ -930,7 +942,7 @@ function renderLobbies() {
         : '<span class="avatar avatar-animal"></span>';
       return `<li>${face}`
         + `<div class="info"><span class="title">${l.locked ? '<span class="lock" title="비밀번호가 걸린 방">🔒</span>' : ''}${esc(maskBad(l.name || '이름 없음'))}님의 방</span>`
-        + `<span class="meta">${STATE_TAG[l.state] || ''}<span class="tag">${esc(modeLabel(l.mode))}</span>${l.count}명 · ${code}</span></div>`
+        + `<span class="meta">${STATE_TAG[l.state] || ''}<span class="tag">${esc(modeLabel(l.mode))}</span>${l.count}/${MAX_PLAYERS}명 · ${code}</span></div>`
         + `<button class="btn btn-primary" data-join="${esc(code)}" ${full ? 'disabled' : ''}>${full ? '가득 참' : '참가하기'}</button></li>`;
     }).join('')
     : '<li class="empty">지금 열려 있는 방이 없어요. 방을 만들어 보세요!</li>';
@@ -1611,7 +1623,7 @@ function render() {
     $('#time-limit').disabled = !host;
     $('#host-only').classList.toggle('hidden', host);
     const sorted = [...room.players].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
-    $('#lobby-count').textContent = `${room.players.length}명`;
+    $('#lobby-count').textContent = `${room.players.length}/${MAX_PLAYERS}명`;
     $('#lobby-players').innerHTML = sorted.map((p) => playerRow(p)).join('');
     renderPlaza();
     renderChat();
@@ -1821,7 +1833,8 @@ $('#enter-form').addEventListener('submit', async (e) => {
     store.set(NICK_KEY, nick);
     rejoinTried = true; // 처음 들어온 것이므로 돌아갈 방이 없음
     onUser(user);
-    if (inviteCode) joinInvite(); // 초대 링크로 왔으면 바로 그 방으로
+    // 초대 링크로 왔으면 바로 그 방으로 (게임 방법 창이 떠 있으면 닫은 뒤에)
+    if (inviteCode) { if ($('#howto-dialog').open) joinAfterHowto = true; else joinInvite(); }
   } catch (err) {
     console.warn('[들어오기]', err);
     errEl.textContent = enterMessage(err);
@@ -1851,6 +1864,46 @@ $('#nick-form').addEventListener('submit', (e) => {
   toast(`닉네임을 '${nick}'(으)로 바꿨어요.`, 'success');
 });
 $$('.dlg-cancel').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
+
+// ---------- 게임 방법 ----------
+// 이 브라우저로 처음 들어왔을 때 한 번 저절로 뜸. 시작 화면의 '게임 방법' 버튼으로 다시 볼 수 있음
+const HOWTO_KEY = 'nr.howto';
+let howtoPage = 0;
+let joinAfterHowto = false;
+function renderHowto() {
+  const pages = $$('#howto-dialog .howto-page');
+  pages.forEach((p, i) => p.classList.toggle('hidden', i !== howtoPage));
+  $('#howto-dots').innerHTML = pages.map((_, i) => `<i class="${i === howtoPage ? 'on' : ''}"></i>`).join('');
+  $('#howto-step').textContent = `${howtoPage + 1} / ${pages.length}`;
+  $('#howto-prev').classList.toggle('hidden', howtoPage === 0);
+  $('#howto-skip').classList.toggle('hidden', howtoPage !== 0);
+  $('#howto-next').textContent = howtoPage === pages.length - 1 ? '시작하기' : '다음';
+  $('#howto-ext-ok').classList.toggle('hidden', !extOk());
+  $('#howto-body').scrollTop = 0;
+}
+function openHowto() {
+  howtoPage = 0;
+  renderHowto();
+  $('#howto-dialog').showModal();
+  $('#howto-next').focus();
+}
+$('#btn-howto').onclick = openHowto;
+$('#howto-prev').onclick = () => { howtoPage -= 1; renderHowto(); };
+$('#howto-next').onclick = () => {
+  if (howtoPage === $$('#howto-dialog .howto-page').length - 1) return $('#howto-dialog').close();
+  howtoPage += 1;
+  renderHowto();
+};
+$('#howto-skip').onclick = () => $('#howto-dialog').close();
+$('#howto-dialog').addEventListener('close', () => {
+  store.set(HOWTO_KEY, '1');
+  if (joinAfterHowto) { joinAfterHowto = false; joinInvite(); } else maybeShowNotice();
+});
+// 새로고침으로 방에 돌아가는 중이면 띄우지 않음
+function maybeShowHowto() {
+  if (store.get(HOWTO_KEY) || store.get('nr.room', ss) || document.querySelector('dialog[open]')) return;
+  openHowto();
+}
 
 // ---------- 공지 (관리자가 올림) ----------
 // 시작 화면에 있을 때 띄움 (방 안이면 나왔을 때). 닫기 = 이번 접속에서만 닫음, 더 이상 보지 않기 = 이 공지는 다시 안 띄움
@@ -1936,6 +1989,7 @@ function showHome() {
   }
   if (shopOpen) { show('shop'); renderShop(); return; }
   show('home');
+  maybeShowHowto();
   maybeShowNotice();
   renderProfile();
   watchLobbies();
