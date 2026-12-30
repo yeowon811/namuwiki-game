@@ -6,7 +6,7 @@
   <title>나무위키 레이스</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="style.css?v=39" />
+  <link rel="stylesheet" href="style.css?v=40" />
 </head>
 <body>
   <!-- 아이콘 모음 (Ant Design의 Outlined 스타일을 따라 그린 선 아이콘) -->
@@ -69,6 +69,7 @@
             </div>
             <button id="enter-submit" class="btn btn-primary btn-lg btn-block" type="submit">시작하기</button>
             <p id="enter-error" class="form-error"></p>
+            <button id="btn-guide" class="btn btn-text btn-block" type="button">❓ 처음이세요? 게임 방법 보기</button>
           </form>
         </div>
       </div>
@@ -439,6 +440,68 @@
     </form>
   </dialog>
 
+  <!-- 첫 접속 설명 팝업: 설치부터 게임까지 한눈에 -->
+  <dialog id="guide-dialog" class="modal guide-modal" aria-labelledby="guide-title">
+    <div id="guide-body" class="guide-body" tabindex="-1">
+      <div class="guide-hero">
+        <h2 id="guide-title">나무위키 레이스에 오신 걸 환영해요!</h2>
+        <p>모두 같은 문서에서 출발해, 나무위키 <b>본문의 링크만 눌러</b> 목표 문서를 찾아가는 게임이에요.</p>
+        <div class="howto-route"><span>고양이</span><i>→</i><span>이집트</span><i>→</i><span>아프리카</span><i>→</i><span class="goal">사자</span></div>
+      </div>
+
+      <section class="guide-step">
+        <h3><span class="guide-no">1</span>확장 프로그램 설치하기</h3>
+        <p>누른 링크와 도착 시간을 자동으로 기록해 주는 프로그램이에요. 없으면 게임에 참가할 수 없어요. <b>PC의 크롬이나 엣지</b>에서만 돼요.</p>
+        <div id="guide-ext-ok" class="alert alert-success hidden"><svg class="ic alert-icon"><use href="#i-check"/></svg><span>이미 설치되어 있어요. 바로 2번으로 넘어가세요!</span></div>
+        <div id="guide-ext-need">
+          <a class="btn btn-primary guide-install" href="https://chromewebstore.google.com/detail/%EB%82%98%EB%AC%B4%EC%9C%84%ED%82%A4%20%EB%A0%88%EC%9D%B4%EC%8A%A4%20%EB%8F%84%EC%9A%B0%EB%AF%B8/cdlcmcpihomfmnebgjakgmaecegmphap" target="_blank" rel="noopener">🧩 크롬 웹 스토어에서 설치하기</a>
+          <ol class="steps-list">
+            <li>스토어에서 <b>Chrome에 추가</b> → <b>확장 프로그램 추가</b>를 눌러요. (엣지는 먼저 <b>다른 스토어의 확장 허용</b>을 눌러요.)</li>
+            <li>이 페이지로 돌아와 <b>새로고침(F5)</b>해요. 이 자리에 '이미 설치되어 있어요'가 보이면 성공이에요.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="guide-step">
+        <h3><span class="guide-no">2</span>닉네임 쓰고 방에 들어가기</h3>
+        <p>가입 없이 닉네임만 쓰면 시작할 수 있어요.</p>
+        <ul class="guide-ways">
+          <li><b>👥 친구와 함께</b><span><b>방 만들기</b>를 누르고 <b>초대 링크 복사</b>로 친구를 불러요. 최대 10명까지 돼요.</span></li>
+          <li><b>🚪 바로 참가</b><span><b>열려 있는 방</b> 목록에서 골라 들어가요.</span></li>
+          <li><b>🏆 혼자서</b><span><b>오늘의 챔피언</b>에 도전해요. 날마다 모두에게 같은 문제가 나와요.</span></li>
+        </ul>
+        <p>방에 들어가면 <b>준비하기</b>를 눌러요. 모두 준비하면 방장이 게임을 시작해요.</p>
+      </section>
+
+      <section class="guide-step">
+        <h3><span class="guide-no">3</span>링크를 눌러 목표 문서 찾아가기</h3>
+        <p>3초를 세면 나무위키가 <b>새 탭으로 저절로</b> 열려요.</p>
+        <!-- 나무위키 화면을 본뜬 그림 -->
+        <div class="guide-mock" role="img" aria-label="나무위키 문서에서 파란 링크를 누르는 모습. 오른쪽 아래 상자에 목표 문서, 클릭 수, 시간이 보여요.">
+          <div class="gm-bar"><i></i><i></i><i></i><span>namu.wiki</span></div>
+          <div class="gm-page">
+            <div class="gm-title">고양이</div>
+            <p>고양이는 식육목에 속하는 <u>포유류</u>이다. 고대 <u class="hit">이집트<em>👆</em></u>에서는 신성한 동물로 여겨졌고, 지금은 <u>반려동물</u>로 사랑받는다.</p>
+            <div class="gm-hud"><small>🎯 목표 문서</small><b>사자</b><div><span>0클릭</span><span>0:12</span></div></div>
+          </div>
+        </div>
+        <ol class="steps-list">
+          <li>오른쪽 아래 상자에서 <b>목표 문서</b>를 확인해요.</li>
+          <li>본문에서 목표와 가까워 보이는 <b>파란 링크</b>를 눌러요.</li>
+          <li>목표 문서에 들어가면 <b>자동으로 도착</b> 처리돼요. 끝나면 모두의 경로를 볼 수 있어요.</li>
+        </ol>
+        <p class="text-secondary">목표가 무엇인지 모르겠으면 <b>💡 힌트</b>를 눌러요. 대신 기록에 30초(최소 클릭 모드는 3클릭)가 더해져요.</p>
+      </section>
+
+      <section class="guide-step">
+        <h3><span class="guide-no no">!</span>이것만은 하지 마세요</h3>
+        <div class="guide-bans"><span>뒤로가기</span><span>주소창 입력</span><span>검색</span><span>Ctrl+F 찾기</span></div>
+        <p><b>2번 어기면 실격</b>이에요. 누를 링크가 하나도 없는 문서에 갇히면 상자의 <b>↩ 이전 문서로</b> 버튼으로 나올 수 있어요. 이건 규칙 위반이 아니에요.</p>
+      </section>
+    </div>
+    <div class="modal-footer guide-foot"><button type="button" id="guide-close" class="btn btn-primary btn-lg btn-block">알겠어요, 시작할게요!</button></div>
+  </dialog>
+
   <!-- 게임 방법: 처음 들어온 사람에게 한 번 저절로 뜸 -->
   <dialog id="howto-dialog" class="modal howto-modal" aria-label="게임 방법">
     <div class="howto-head"><span class="tag tag-blue">게임 방법</span><span id="howto-step" class="text-tertiary small"></span></div>
@@ -560,6 +623,6 @@
   <div id="toast" class="message" role="status"></div>
 
   <!-- 코드를 바꾸면 ?v= 숫자를 올려서 브라우저 캐시에 남은 옛 파일을 쓰지 않게 함 -->
-  <script type="module" src="app.js?v=90"></script>
+  <script type="module" src="app.js?v=91"></script>
 </body>
 </html>

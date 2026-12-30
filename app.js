@@ -64,6 +64,7 @@ window.addEventListener('message', (e) => {
     ext.ready = true;
     ext.version = msg.version;
     ext.race = msg.race;
+    renderGuide();
     if (!extOk() && !ext.minWarned) { ext.minWarned = true; toast(extMsg(), 'warning'); }
     render();
     syncExt();
@@ -1865,6 +1866,32 @@ $('#nick-form').addEventListener('submit', (e) => {
 });
 $$('.dlg-cancel').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
 
+// ---------- 첫 접속 설명 팝업 ----------
+// 이 브라우저로 사이트에 처음 접속하면 닉네임을 쓰기 전에 뜸. 닉네임 화면의 버튼으로 다시 볼 수 있음
+const GUIDE_KEY = 'nr.guide';
+function renderGuide() {
+  $('#guide-ext-ok').classList.toggle('hidden', !extOk());
+  $('#guide-ext-need').classList.toggle('hidden', extOk());
+}
+function openGuide() {
+  renderGuide();
+  $('#guide-dialog').showModal();
+  $('#guide-body').scrollTop = 0;
+  $('#guide-body').focus();
+}
+$('#btn-guide').onclick = openGuide;
+function guideSeen() {
+  store.set(GUIDE_KEY, '1');
+  store.set(HOWTO_KEY, '1'); // 이 설명을 봤으면 '게임 방법' 창은 저절로 띄우지 않음 (버튼으로는 열 수 있음)
+}
+// close 이벤트는 늦게 올 수 있어, 버튼을 누른 즉시 저장
+$('#guide-close').onclick = () => {
+  guideSeen();
+  $('#guide-dialog').close();
+  $('#enter-nick').focus();
+};
+$('#guide-dialog').addEventListener('close', guideSeen); // Esc로 닫은 경우
+
 // ---------- 게임 방법 ----------
 // 이 브라우저로 처음 들어왔을 때 한 번 저절로 뜸. 시작 화면의 '게임 방법' 버튼으로 다시 볼 수 있음
 const HOWTO_KEY = 'nr.howto';
@@ -1985,7 +2012,9 @@ function showHome() {
   if (!authReady) return show('loading');
   if (!playerId || !myNick) {
     if ($('#enter-nick').value === '') $('#enter-nick').value = myNick;
-    return show('enter');
+    show('enter');
+    if (!store.get(GUIDE_KEY) && !document.querySelector('dialog[open]')) openGuide();
+    return;
   }
   if (shopOpen) { show('shop'); renderShop(); return; }
   show('home');
