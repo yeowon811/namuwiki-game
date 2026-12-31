@@ -821,3 +821,10 @@ body.has-ready-bar { padding-bottom: 96px; }
 .ad-left { right: calc(50% + 304px); }
 .ad-right { left: calc(50% + 304px); }
 @media (min-width: 960px) { body.ads-on .ad-side { display: block; } }
+
+/* 첫 화면의 게임 소개 */
+.about { line-height: 1.7; word-break: keep-all; }
+.about h2 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
+.about h3 { margin: 16px 0 4px; font-size: 15px; font-weight: 600; }
+.about p { margin: 0; }
+.about .about-note { margin-top: 16px; font-size: 13px; }
