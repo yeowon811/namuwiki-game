@@ -11,6 +11,7 @@ import {
 } from './animals.js?v=15';
 import { createPlaza } from './plaza2d.js?v=15';
 import { THEMES, DEFAULT_THEME, themeOf, themeImg } from './themes.js?v=3';
+import { updateAds } from './ads.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -350,7 +351,10 @@ const modeDesc = (m, winners = 1) => {
 const targetsOf = (r) => (Array.isArray(r?.targets) && r.targets.length ? r.targets : [r?.target]);
 // 지금 쫓고 있는 목표 (릴레이는 도착한 만큼 다음 목표)
 const legOf = (p) => Math.min(p?.leg || 0, targetsOf(room).length - 1);
-const show = (screen) => $$('.screen').forEach((el) => el.classList.toggle('hidden', el.id !== 'screen-' + screen));
+const show = (screen) => {
+  $$('.screen').forEach((el) => el.classList.toggle('hidden', el.id !== 'screen-' + screen));
+  updateAds(screen);
+};
 const isHost = () => room?.hostId === playerId;
 const me = () => room?.players.find((p) => p.id === playerId);
 
@@ -1888,9 +1892,10 @@ function guideSeen() {
 $('#guide-close').onclick = () => {
   guideSeen();
   $('#guide-dialog').close();
+  updateAds();
   $('#enter-nick').focus();
 };
-$('#guide-dialog').addEventListener('close', guideSeen); // Esc로 닫은 경우
+$('#guide-dialog').addEventListener('close', () => { guideSeen(); updateAds(); }); // Esc로 닫은 경우
 
 // ---------- 게임 방법 ----------
 // 이 브라우저로 처음 들어왔을 때 한 번 저절로 뜸. 시작 화면의 '게임 방법' 버튼으로 다시 볼 수 있음
