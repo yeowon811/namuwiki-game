@@ -1264,9 +1264,9 @@ $('#char-picker').addEventListener('click', (e) => {
 // 기록을 쌓지 않고, 사람마다 마지막에 누른 문구의 코드 하나만 덮어씀: players/<id>/say = { k, t }
 // 문구를 바꾸면 extension/namu.js의 SAYS와 database.rules.json의 코드 목록도 함께 고침
 const SAYS = {
-  hi: '안녕! 👋', ready: '준비됐어! 🙌', go: '시작하자! 🏁', wait: '잠깐만! ✋',
-  easy: '이건 쉽다 😎', hard: '너무 어려워 😵', lost: '길을 잃었어 🧭', close: '거의 다 왔어! 🔥',
-  lol: 'ㅋㅋㅋ 😂', gg: '잘했어! 👏', thanks: '고마워! 💙', again: '한 판 더? 🔁',
+  hi: '안녕!', ready: '준비됐어!', go: '시작하자!', wait: '잠깐만!',
+  easy: '이건 쉽다', hard: '너무 어려워', lost: '길을 잃었어', close: '거의 다 왔어!',
+  lol: 'ㅋㅋㅋ', gg: '잘했어!', thanks: '고마워!', again: '한 판 더?',
 };
 const SAY_KEY_BY_TEXT = new Map(Object.entries(SAYS).map(([k, text]) => [text, k]));
 const SAY_COOLDOWN_MS = 1500; // 도배 방지

@@ -266,7 +266,7 @@
   let chatOpen = sessionStorage.getItem('nr-chat-open') !== '0';
   let chatPopTimer;
   // 누를 수 있는 문구. 게임 사이트 app.js의 SAYS와 글자까지 같아야 전달됨
-  const SAYS = ['이건 쉽다 😎', '너무 어려워 😵', '길을 잃었어 🧭', '거의 다 왔어! 🔥', 'ㅋㅋㅋ 😂', '잘했어! 👏'];
+  const SAYS = ['이건 쉽다', '너무 어려워', '길을 잃었어', '거의 다 왔어!', 'ㅋㅋㅋ', '잘했어!'];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (ms) => {
     const s = Math.max(0, Math.floor(ms / 1000));
