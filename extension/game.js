@@ -31,7 +31,7 @@
 
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg.type === 'STATE') post('STATE', { race: msg.race });
-    if (msg.type === 'CHAT_SEND') post('CHAT_SEND', { text: msg.text }); // 나무위키 탭 채팅창에서 보낸 메시지
+    if (msg.type === 'CHAT_SEND') post('CHAT_SEND', { text: msg.text }); // 나무위키 탭에서 누른 문구
   });
 
   hello();

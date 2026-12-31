@@ -40,12 +40,7 @@
           ".validate": "newData.val() === 'lobby' || newData.val() === 'playing' || newData.val() === 'results'"
         },
         "chat": {
-          "$msg": {
-            ".validate": "newData.hasChildren(['pid', 'text'])",
-            "text": {
-              ".validate": "newData.isString() && newData.val().length <= 100"
-            }
-          }
+          ".validate": false
         },
         "players": {
           "$pid": {
@@ -111,6 +106,18 @@
             },
             "offlineSince": {
               ".validate": "newData.isNumber()"
+            },
+            "say": {
+              ".validate": "newData.hasChildren(['k', 't'])",
+              "k": {
+                ".validate": "newData.isString() && newData.val().matches(/^(hi|ready|go|wait|easy|hard|lost|close|lol|gg|thanks|again)$/)"
+              },
+              "t": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "$other": {
+                ".validate": false
+              }
             },
             "jumpAt": {
               ".validate": "newData.isNumber()"

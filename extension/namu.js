@@ -265,6 +265,8 @@
   let boardOpen = sessionStorage.getItem('nr-board-open') !== '0';
   let chatOpen = sessionStorage.getItem('nr-chat-open') !== '0';
   let chatPopTimer;
+  // 누를 수 있는 문구. 게임 사이트 app.js의 SAYS와 글자까지 같아야 전달됨
+  const SAYS = ['이건 쉽다 😎', '너무 어려워 😵', '길을 잃었어 🧭', '거의 다 왔어! 🔥', 'ㅋㅋㅋ 😂', '잘했어! 👏'];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (ms) => {
     const s = Math.max(0, Math.floor(ms / 1000));
@@ -344,7 +346,7 @@
         .warn{margin-top:8px;font-size:12px;padding:0 7px;line-height:20px;border-radius:4px;display:inline-block;
           color:var(--error);background:var(--error-bg);border:1px solid var(--error-border)}
         .board{border-top:1px solid var(--border)}
-        /* 채팅 (상자 맨 위) */
+        /* 말풍선 (상자 맨 위) */
         .chat{border-bottom:1px solid var(--border)}
         .chead{display:flex;align-items:center;gap:6px;padding:8px 16px;cursor:pointer;user-select:none;font-weight:600}
         .chead:hover{background:var(--fill)}
@@ -359,11 +361,9 @@
         .clog li b{font-weight:600;margin-right:4px}
         .clog li.me b{color:var(--primary)}
         .clog .empty{color:var(--text3);font-size:12px;padding:6px 0}
-        .cform{display:flex;gap:6px;padding:8px 16px 10px}
-        .cform input{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);
-          font:inherit;font-size:13px;outline:none}
-        .cform input:focus{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-bg)}
-        .cform button{height:28px;padding:0 10px;border:0;border-radius:6px;background:var(--primary);color:#fff;font:inherit;font-size:12px;cursor:pointer}
+        .cform{display:flex;flex-wrap:wrap;gap:4px;padding:8px 16px 10px}
+        .cform button{height:26px;padding:0 8px;border:1px solid var(--border);border-radius:13px;background:var(--bg);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+        .cform button:hover{border-color:var(--primary);color:var(--primary)}
         .cform button:disabled{opacity:.5;cursor:default}
         /* 접혀 있을 때 새 메시지 알림 (상자 위에 잠깐) */
         .cpop{position:fixed;right:16px;width:272px;box-sizing:border-box;padding:10px 14px;border-radius:8px;background:var(--bg);box-shadow:var(--shadow);
@@ -437,13 +437,13 @@
         <div class="dm bm"></div>
         <button type="button" class="db bok">확인</button>
       </div>
-      <div class="cpop" hidden><div class="ct">💬 새 메시지 · 눌러서 보기</div><div class="cm"></div></div>
+      <div class="cpop" hidden><div class="ct">💬 새 말풍선 · 눌러서 보기</div><div class="cm"></div></div>
       <div class="wrap">
         <div class="chat">
-          <div class="chead"><span>💬 채팅</span><span class="badge" hidden></span><span class="cprev"></span><span class="ctog"></span></div>
+          <div class="chead"><span>💬 말풍선</span><span class="badge" hidden></span><span class="cprev"></span><span class="ctog"></span></div>
           <div class="cbody">
             <ol class="clog"></ol>
-            <div class="cform"><input type="text" maxlength="100" placeholder="메시지 입력 후 Enter" aria-label="채팅 메시지"><button type="button">보내기</button></div>
+            <div class="cform">${SAYS.map((t) => `<button type="button">${t}</button>`).join('')}</div>
           </div>
         </div>
         <div class="box">
@@ -488,35 +488,24 @@
       if (res?.race) setRace(res.race);
       if (res?.hint) showHint(res.hint.target, res.hint.text);
     });
-    // 채팅: 접기/펼치기, 보내기
+    // 말풍선: 접기/펼치기, 문구 누르기
     const toggleChat = (open = !chatOpen) => {
       chatOpen = open;
       try { sessionStorage.setItem('nr-chat-open', chatOpen ? '1' : '0'); } catch {}
       hideChatPop();
       renderChat();
-      if (chatOpen) root.querySelector('.cform input').focus();
     };
     root.querySelector('.chead').addEventListener('click', () => toggleChat());
     root.querySelector('.cpop').addEventListener('click', () => toggleChat(true));
-    const input = root.querySelector('.cform input');
-    const sendBtn = root.querySelector('.cform button');
-    const sendChat = async () => {
-      const text = input.value.replace(/\s+/g, ' ').trim();
-      if (!text || sendBtn.disabled) return;
-      sendBtn.disabled = true;
-      const res = await send({ type: 'CHAT_SEND', text });
-      sendBtn.disabled = false;
-      if (res?.ok) input.value = '';
-      else toast('채팅을 보내지 못했어요. 게임 탭이 열려 있는지 확인해 주세요.', 3500, 'warning');
-    };
-    sendBtn.addEventListener('click', sendChat);
-    // 입력 중인 글자가 나무위키 단축키로 넘어가지 않게 막음
-    for (const type of ['keydown', 'keypress', 'keyup']) {
-      input.addEventListener(type, (e) => {
-        e.stopPropagation();
-        if (type === 'keydown' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendChat(); }
-      });
-    }
+    const sayBtns = [...root.querySelectorAll('.cform button')];
+    root.querySelector('.cform').addEventListener('click', async (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      sayBtns.forEach((x) => { x.disabled = true; });
+      setTimeout(() => sayBtns.forEach((x) => { x.disabled = false; }), 1600);
+      const res = await send({ type: 'CHAT_SEND', text: b.textContent });
+      if (!res?.ok) toast('말풍선을 보내지 못했어요. 게임 탭이 열려 있는지 확인해 주세요.', 3500, 'warning');
+    });
     root.querySelector('.bhead').addEventListener('click', () => {
       boardOpen = !boardOpen;
       try { sessionStorage.setItem('nr-board-open', boardOpen ? '1' : '0'); } catch {}
@@ -639,7 +628,7 @@
     }).join('');
   }
 
-  // 채팅: 이번 판 최근 5개. 접혀 있을 때 남이 보낸 새 메시지가 오면 숫자 + 알림
+  // 말풍선: 이번 판 최근 5개. 접혀 있을 때 남이 보낸 새 메시지가 오면 숫자 + 알림
   // 읽은 시각·알린 시각은 문서를 옮겨도 남도록 sessionStorage에 (판마다 따로)
   function chatMark(name) {
     try {
@@ -666,7 +655,7 @@
     root.querySelector('.ctog').textContent = chatOpen ? '접기' : '펼치기';
     log.innerHTML = msgs.length
       ? msgs.map((m) => `<li class="${m.me ? 'me' : ''}"><b>${esc(m.name)}${m.me ? ' (나)' : ''}</b>${esc(m.text)}</li>`).join('')
-      : '<li class="empty">아직 대화가 없어요. 먼저 말을 걸어 보세요!</li>';
+      : '<li class="empty">문구를 누르면 모두에게 보여요.</li>';
     log.scrollTop = log.scrollHeight;
     const lastT = msgs.reduce((a, m) => Math.max(a, m.t || 0), 0);
     const badge = root.querySelector('.badge');

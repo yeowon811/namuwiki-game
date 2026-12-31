@@ -73,8 +73,8 @@ window.addEventListener('message', (e) => {
     ext.race = msg.race;
     onExtState();
   } else if (msg.type === 'CHAT_SEND') {
-    // 나무위키 탭의 채팅창에서 보낸 메시지 (지금 레이스 중인 방에만)
-    if (room && extRaceIsCurrent()) sendChat(msg.text);
+    // 나무위키 탭에서 누른 문구 (지금 레이스 중인 방에만). 정해진 문구가 아니면 버림
+    if (room && extRaceIsCurrent()) say(SAY_KEY_BY_TEXT.get(msg.text));
   } else if (msg.type === 'ERROR') {
     console.warn('[확장 프로그램]', msg.message);
   }
@@ -157,11 +157,11 @@ function syncExt() {
       ext.boardSent = json;
       toExt('BOARD', { code: room.code, round: room.round, board });
     }
-    // 나무위키 탭 채팅창: 이번 판이 시작된 뒤의 대화 중 최근 5개 (시작할 땐 비어 있음)
-    const chat = chatList()
-      .filter((m) => typeof m.t === 'number' && m.t >= (room.startAt || 0))
+    // 나무위키 탭: 이번 판이 시작된 뒤에 누른 문구 중 최근 5개 (한 사람에 하나)
+    const chat = sayList()
+      .filter((m) => m.t >= (room.startAt || 0))
       .slice(-5)
-      .map((m) => ({ id: m.id, name: room.players.find((p) => p.id === m.pid)?.name || m.name || '', text: m.text, t: m.t, me: m.pid === playerId }));
+      .map((m) => ({ id: `${m.pid}/${m.t}`, name: m.name, text: m.text, t: m.t, me: m.pid === playerId }));
     const chatJson = JSON.stringify(chat);
     if (ext.chatSent !== chatJson) {
       ext.chatSent = chatJson;
@@ -297,6 +297,7 @@ function cleanPlayer(id, p) {
   for (const k of PLAYER_BOOLS) if (k in o && typeof o[k] !== 'boolean') delete o[k];
   if ('status' in o && !PLAYER_STATUS.includes(o.status)) o.status = 'waiting';
   if ('ext' in o && (typeof o.ext !== 'string' || o.ext.length > 16)) delete o.ext;
+  if ('say' in o && !(o.say && typeof o.say === 'object' && Object.hasOwn(SAYS, o.say.k) && isNum(o.say.t))) delete o.say;
   if ('sid' in o && (typeof o.sid !== 'string' || o.sid.length > 64)) delete o.sid;
   if ('legTimes' in o) o.legTimes = Array.isArray(o.legTimes) ? o.legTimes.filter(isNum) : [];
   if ('path' in o) o.path = Array.isArray(o.path) ? o.path.map((t) => String(t ?? '')) : [];
@@ -1259,28 +1260,35 @@ $('#char-picker').addEventListener('click', (e) => {
   if (b.dataset.a) equip({ a: b.dataset.a });
   else if (b.dataset.acc) toggleAcc(b.dataset.acc);
 });
-let lastChatAt = 0;
-$('#chat-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const input = $('#chat-input');
-  if (sendChat(input.value)) input.value = '';
+// 말풍선: 정해진 문구만 누를 수 있음 (자유 입력 채팅 없음).
+// 기록을 쌓지 않고, 사람마다 마지막에 누른 문구의 코드 하나만 덮어씀: players/<id>/say = { k, t }
+// 문구를 바꾸면 extension/namu.js의 SAYS와 database.rules.json의 코드 목록도 함께 고침
+const SAYS = {
+  hi: '안녕! 👋', ready: '준비됐어! 🙌', go: '시작하자! 🏁', wait: '잠깐만! ✋',
+  easy: '이건 쉽다 😎', hard: '너무 어려워 😵', lost: '길을 잃었어 🧭', close: '거의 다 왔어! 🔥',
+  lol: 'ㅋㅋㅋ 😂', gg: '잘했어! 👏', thanks: '고마워! 💙', again: '한 판 더? 🔁',
+};
+const SAY_KEY_BY_TEXT = new Map(Object.entries(SAYS).map(([k, text]) => [text, k]));
+const SAY_COOLDOWN_MS = 1500; // 도배 방지
+let lastSayAt = 0;
+$('#say-list').innerHTML = Object.entries(SAYS).map(([k, text]) => `<button type="button" class="btn btn-sm" data-say="${k}">${esc(text)}</button>`).join('');
+$('#say-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-say]');
+  if (b) say(b.dataset.say);
 });
-// 채팅 보내기 (대기실 채팅창, 나무위키 탭의 채팅창 공용). 보냈으면 true
-function sendChat(raw) {
-  const text = maskBad(String(raw || '').replace(/\s+/g, ' ').trim()).slice(0, 100); // 부적절한 단어는 ***로
-  if (!text || !room || !me()) return false;
-  if (Date.now() - lastChatAt < 600) return false; // 도배 방지
-  lastChatAt = Date.now();
-  push(roomRef(room.code, 'chat'), { pid: playerId, name: me().name, e: charOf(me()).e, text, t: serverTimestamp() });
-  // 오래된 대화는 정리 (최근 60개만 남김)
-  const all = chatList();
-  if (all.length > 80) {
-    const old = {};
-    for (const m of all.slice(0, all.length - 60)) old[`chat/${m.id}`] = null;
-    update(roomRef(room.code), old);
-  }
-  return true;
+function say(k) {
+  if (!Object.hasOwn(SAYS, k) || !room || !me()) return;
+  if (Date.now() - lastSayAt < SAY_COOLDOWN_MS) return;
+  lastSayAt = Date.now();
+  const btns = $$('#say-list button');
+  btns.forEach((b) => { b.disabled = true; });
+  setTimeout(() => btns.forEach((b) => { b.disabled = false; }), SAY_COOLDOWN_MS);
+  update(roomRef(room.code, 'players', playerId), { say: { k, t: serverTimestamp() } });
 }
+// 사람마다 마지막에 누른 문구 (누른 순서대로)
+const sayList = () => (room?.players || []).filter((p) => p.say)
+  .map((p) => ({ pid: p.id, name: p.name, text: SAYS[p.say.k], t: p.say.t }))
+  .sort((a, b) => a.t - b.t);
 
 // ---------- 게임 이벤트 ----------
 $('#btn-giveup').onclick = () => {
@@ -1447,10 +1455,6 @@ function avatar(p) {
 
 // ---------- 대기실 광장 ----------
 const BUBBLE_MS = 6000;
-// 받은 채팅도 부적절한 단어를 가림 (예전 화면에서 보낸 것까지)
-const chatList = () => Object.entries(room?.chat || {}).sort(([a], [b]) => (a < b ? -1 : 1))
-  .map(([id, m]) => ({ id, ...m, text: maskBad(m?.text), name: m?.name == null ? m?.name : maskBad(m.name) }));
-
 // 광장: 배경 그림 위를 동물이 걸어다님 (plaza2d.js)
 let plaza = null;
 function renderPlaza() {
@@ -1470,30 +1474,13 @@ function renderPlaza() {
   renderBubbles();
 }
 
-// 최근 6초 안에 한 말을 머리 위 말풍선으로
+// 최근 6초 안에 누른 문구를 머리 위 말풍선으로
 function renderBubbles() {
   if (!room) return;
   const latest = new Map();
   const cutoff = now() - BUBBLE_MS;
-  for (const m of chatList()) if (typeof m.t === 'number' && m.t >= cutoff) latest.set(m.pid, m.text);
+  for (const m of sayList()) if (m.t >= cutoff) latest.set(m.pid, m.text);
   plaza?.setBubbles(latest);
-}
-
-let chatSig = null;
-function renderChat() {
-  const msgs = chatList().slice(-50);
-  const last = msgs[msgs.length - 1];
-  const sig = `${msgs.length}/${last?.id || ''}/${last?.t || ''}/${room.players.map((p) => charOf(p).a).join(',')}`;
-  if (sig === chatSig) return;
-  chatSig = sig;
-  const log = $('#chat-log');
-  const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-  log.innerHTML = msgs.map((m) => {
-    const p = room.players.find((x) => x.id === m.pid);
-    const e = p ? animalIcon(p, 'em-img') : esc(safeGlyph(m.e));
-    return `<li class="${m.pid === playerId ? 'me' : ''}"><span class="who"><span class="em">${e}</span>${esc(p?.name || m.name)}</span><span class="txt">${esc(m.text)}</span></li>`;
-  }).join('');
-  if (nearBottom || last?.pid === playerId) log.scrollTop = log.scrollHeight;
 }
 
 // 대기실의 캐릭터 고르기
@@ -1631,7 +1618,6 @@ function render() {
     $('#lobby-count').textContent = `${room.players.length}/${MAX_PLAYERS}명`;
     $('#lobby-players').innerHTML = sorted.map((p) => playerRow(p)).join('');
     renderPlaza();
-    renderChat();
     renderPicker();
     $('#btn-start').classList.toggle('hidden', !host);
     $('#wait-host').classList.toggle('hidden', host);
