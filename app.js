@@ -13,6 +13,8 @@ import { createPlaza } from './plaza2d.js?v=15';
 import { THEMES, DEFAULT_THEME, themeOf, themeImg } from './themes.js?v=3';
 import { updateAds } from './ads.js?v=1';
 
+await window.nrStay; // 예전 주소에서 새 주소로 옮겨 가는 중이면 여기서 멈춤 (index.html)
+
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
@@ -84,8 +86,8 @@ window.addEventListener('message', (e) => {
 
 // 자동 기록 확장 프로그램이 있어야 준비·시작·오늘의 챔피언 도전을 할 수 있음
 const NEED_EXT_MSG = '자동 기록 확장 프로그램을 설치해야 게임에 참가할 수 있어요. 시작 화면의 \'자동 기록 확장 프로그램 설치\'를 참고해 주세요.';
-// 확장 프로그램이 이 버전보다 낮으면 게임에 참가할 수 없음 (규칙이 바뀐 버전: 1.7.0 = '이전 문서로'는 막다른 문서에서만)
-const EXT_MIN = '1.8.0';
+// 확장 프로그램이 이 버전보다 낮으면 게임에 참가할 수 없음 (1.10.0 = 뒤로가기 실격, 1.11.0 = 새 주소에서 작동)
+const EXT_MIN = '1.11.0';
 const verGte = (a, b) => {
   const x = String(a || '0').split('.').map(Number);
   const y = String(b).split('.').map(Number);
